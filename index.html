@@ -525,6 +525,7 @@ function showExportToast(msg){
 }
 
 async function captureA4Canvas(){
+  console.info('ASSVB export A4 v4 sans logo');
   closeSuggest();
   save();
 
@@ -598,13 +599,13 @@ async function captureA4Canvas(){
   const title=htmlText(document.querySelector('#app .title')) || 'Matchs ASSVB';
 
   const marginX=42;
-  const marginTop=30;
+  const marginTop=18;
   const pageW=W-marginX*2;
   const teamW=pageW/3;
 
-  const titleH=82;
-  const teamTitleH=62;
-  const rStandard=70;
+  const titleH=72;
+  const teamTitleH=54;
+  const rStandard=62;
   const infoHeights=[
     rStandard,rStandard,rStandard,
     rStandard,rStandard,
@@ -616,7 +617,8 @@ async function captureA4Canvas(){
   const infoH=infoHeights.reduce((a,b)=>a+b,0);
 
   const playerRows=14;
-  const remaining=H-marginTop-titleH-teamTitleH-infoH-48;
+  const bottomMargin=90;
+  const remaining=H-marginTop-titleH-teamTitleH-infoH-bottomMargin;
   const playerRowH=Math.floor(remaining/playerRows);
 
   const yTitle=marginTop;
@@ -848,7 +850,9 @@ load();
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./service-worker.js').catch(console.warn);
+    navigator.serviceWorker.register('./service-worker.js', {updateViaCache:'none'})
+      .then(reg => reg.update())
+      .catch(console.warn);
   });
 }
 </script>
