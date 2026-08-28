@@ -161,6 +161,51 @@ body.exporting .suggest-box { display:none !important; }
   .player-input{padding:0 !important}
 }
 
+
+.export-stage{
+  position:fixed !important;
+  left:-20000px !important;
+  top:0 !important;
+  width:1500px !important;
+  background:#fff !important;
+  z-index:-999999 !important;
+  overflow:visible !important;
+}
+.export-stage .sheet{
+  width:1500px !important;
+  max-width:1500px !important;
+  min-width:1500px !important;
+  margin:0 !important;
+  box-shadow:none !important;
+  overflow:visible !important;
+}
+.export-stage .team-statusbar,
+.export-stage .suggest-box{display:none !important}
+.export-stage .export-player-text{
+  display:block;width:100%;text-align:center;font:inherit;
+  line-height:1.15;white-space:nowrap;
+}
+.export-stage .players .vert{
+  position:relative !important;
+  writing-mode:horizontal-tb !important;
+  transform:none !important;
+  overflow:visible !important;
+  width:46px !important;
+  padding:0 !important;
+}
+.export-stage .players .vert .export-vert-inner{
+  position:absolute !important;
+  left:50% !important;top:50% !important;
+  width:300px !important;
+  text-align:center !important;
+  transform:translate(-50%,-50%) rotate(-90deg) !important;
+  transform-origin:center center !important;
+  white-space:nowrap !important;
+  font-weight:700 !important;
+  font-size:18px !important;
+  line-height:1 !important;
+}
+
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
@@ -487,27 +532,67 @@ async function captureA4Canvas(){
     throw new Error("Le module de capture n'est pas chargé.");
   }
 
-  const node=document.getElementById('app');
-  document.body.classList.add('exporting');
+  const source=document.getElementById('app');
+  if(!source) throw new Error("Feuille introuvable");
+
+  const stage=document.createElement('div');
+  stage.className='export-stage';
+
+  const clone=source.cloneNode(true);
+  clone.removeAttribute('id');
+  clone.classList.add('sheet');
+
+  clone.querySelectorAll('.team-statusbar,.suggest-box').forEach(el=>el.remove());
+
+  const originalInputs=[...source.querySelectorAll('input.player-input')];
+  const clonedInputs=[...clone.querySelectorAll('input.player-input')];
+  clonedInputs.forEach((input,i)=>{
+    const span=document.createElement('span');
+    span.className='export-player-text';
+    span.textContent=(originalInputs[i]?.value ?? input.value ?? '').trim();
+    input.replaceWith(span);
+  });
+
+  clone.querySelectorAll('.players .vert').forEach(cell=>{
+    const txt=(cell.textContent || '').trim();
+    cell.textContent='';
+    const inner=document.createElement('div');
+    inner.className='export-vert-inner';
+    inner.textContent=txt;
+    cell.appendChild(inner);
+  });
+
+  clone.querySelectorAll('[contenteditable]').forEach(el=>el.removeAttribute('contenteditable'));
+
+  stage.appendChild(clone);
+  document.body.appendChild(stage);
 
   try{
-    // Capture haute définition de la feuille uniquement.
-    const sourceCanvas = await html2canvas(node,{
+    if(document.fonts && document.fonts.ready){
+      try{ await document.fonts.ready; }catch(_){}
+    }
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+
+    const rect=clone.getBoundingClientRect();
+    const captureWidth=Math.ceil(Math.max(clone.scrollWidth,rect.width));
+    const captureHeight=Math.ceil(Math.max(clone.scrollHeight,rect.height));
+
+    const sourceCanvas=await html2canvas(clone,{
       backgroundColor:'#ffffff',
       scale:2,
       useCORS:true,
       allowTaint:false,
       logging:false,
       scrollX:0,
-      scrollY:-window.scrollY,
-      windowWidth:Math.max(document.documentElement.clientWidth,node.scrollWidth),
-      width:node.scrollWidth,
-      height:node.scrollHeight
+      scrollY:0,
+      width:captureWidth,
+      height:captureHeight,
+      windowWidth:captureWidth,
+      windowHeight:captureHeight
     });
 
-    // A4 paysage à 300 dpi : 3508 x 2480 px.
     const W=3508, H=2480;
-    const margin=90;
+    const margin=80;
     const out=document.createElement('canvas');
     out.width=W; out.height=H;
     const ctx=out.getContext('2d');
@@ -516,17 +601,17 @@ async function captureA4Canvas(){
 
     const maxW=W-margin*2, maxH=H-margin*2;
     const ratio=Math.min(maxW/sourceCanvas.width,maxH/sourceCanvas.height);
-    const dw=Math.round(sourceCanvas.width*ratio);
-    const dh=Math.round(sourceCanvas.height*ratio);
-    const dx=Math.round((W-dw)/2);
-    const dy=Math.round((H-dh)/2);
+    const dw=Math.floor(sourceCanvas.width*ratio);
+    const dh=Math.floor(sourceCanvas.height*ratio);
+    const dx=Math.floor((W-dw)/2);
+    const dy=Math.floor((H-dh)/2);
 
     ctx.imageSmoothingEnabled=true;
     ctx.imageSmoothingQuality='high';
-    ctx.drawImage(sourceCanvas,dx,dy,dw,dh);
+    ctx.drawImage(sourceCanvas,0,0,sourceCanvas.width,sourceCanvas.height,dx,dy,dw,dh);
     return out;
   } finally {
-    document.body.classList.remove('exporting');
+    stage.remove();
   }
 }
 
