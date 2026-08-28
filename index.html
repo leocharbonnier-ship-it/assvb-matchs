@@ -231,7 +231,7 @@ body.exporting .suggest-box { display:none !important; }
   <button onclick="save()">💾 Enregistrer</button>
   <button onclick="undoAction()">↶ Annuler</button>
   <button onclick="redoAction()">↷ Rétablir</button>
-  <button onclick="exportPNG()">📸 Enregistrer en PNG</button>
+  <button onclick="exportPNG()">📸 Image HD A4</button>
   <button onclick="exportPDF()">📄 PDF A4 paysage</button>
   <button onclick="resetData()">↺ Réinitialiser</button>
 </div>
@@ -528,91 +528,258 @@ async function captureA4Canvas(){
   closeSuggest();
   save();
 
-  if(typeof html2canvas !== 'function'){
-    throw new Error("Le module de capture n'est pas chargé.");
+  const W=3508, H=2480; // A4 paysage 300 dpi
+  const canvas=document.createElement('canvas');
+  canvas.width=W; canvas.height=H;
+  const ctx=canvas.getContext('2d');
+
+  const C={
+    black:'#111111',
+    red:'#e32219',
+    purple:'#9327b9',
+    blue:'#1551a4',
+    green:'#178a21',
+    white:'#ffffff'
+  };
+  ctx.fillStyle=C.white;
+  ctx.fillRect(0,0,W,H);
+  ctx.lineJoin='miter';
+  ctx.lineCap='butt';
+
+  function line(x1,y1,x2,y2,w=5,color=C.black){
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2);
+    ctx.strokeStyle=color; ctx.lineWidth=w; ctx.stroke();
+  }
+  function rect(x,y,w,h,lw=5,color=C.black,fill=null){
+    if(fill){ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);}
+    ctx.strokeStyle=color;ctx.lineWidth=lw;ctx.strokeRect(x,y,w,h);
+  }
+  function fitText(text,maxWidth,startSize,minSize=18,weight=700){
+    let size=startSize;
+    const clean=String(text ?? '').trim();
+    while(size>minSize){
+      ctx.font=`${weight} ${size}px Arial, Helvetica, sans-serif`;
+      if(ctx.measureText(clean).width<=maxWidth) return size;
+      size-=1;
+    }
+    return minSize;
+  }
+  function text(txt,x,y,w,h,{
+    size=34,weight=700,color=C.black,align='center',
+    pad=16,rotate=0
+  }={}){
+    const s=String(txt ?? '').replace(/\s+/g,' ').trim();
+    ctx.save();
+    ctx.fillStyle=color;
+    const fs=fitText(s,Math.max(10,w-pad*2),size,18,weight);
+    ctx.font=`${weight} ${fs}px Arial, Helvetica, sans-serif`;
+    ctx.textAlign=align;
+    ctx.textBaseline='middle';
+    let tx=x+w/2, ty=y+h/2;
+    if(align==='left') tx=x+pad;
+    if(align==='right') tx=x+w-pad;
+    if(rotate){
+      ctx.translate(x+w/2,y+h/2);
+      ctx.rotate(rotate*Math.PI/180);
+      ctx.fillText(s,0,0);
+    }else{
+      ctx.fillText(s,tx,ty);
+    }
+    ctx.restore();
+  }
+  function htmlText(el){
+    if(!el) return '';
+    return (el.innerText || el.textContent || '').replace(/\s+/g,' ').trim();
   }
 
-  const source=document.getElementById('app');
-  if(!source) throw new Error("Feuille introuvable");
+  const teams=[...document.querySelectorAll('#app .team')].slice(0,3);
+  if(teams.length!==3) throw new Error('Les 3 équipes sont introuvables.');
 
-  const stage=document.createElement('div');
-  stage.className='export-stage';
+  const title=htmlText(document.querySelector('#app .title')) || 'Matchs ASSVB';
 
-  const clone=source.cloneNode(true);
-  clone.removeAttribute('id');
-  clone.classList.add('sheet');
+  const marginX=42;
+  const marginTop=30;
+  const pageW=W-marginX*2;
+  const teamW=pageW/3;
 
-  clone.querySelectorAll('.team-statusbar,.suggest-box').forEach(el=>el.remove());
+  const titleH=82;
+  const teamTitleH=62;
+  const rStandard=70;
+  const infoHeights=[
+    rStandard,rStandard,rStandard,
+    rStandard,rStandard,
+    rStandard,rStandard,
+    rStandard,
+    rStandard,rStandard,
+    rStandard
+  ];
+  const infoH=infoHeights.reduce((a,b)=>a+b,0);
 
-  const originalInputs=[...source.querySelectorAll('input.player-input')];
-  const clonedInputs=[...clone.querySelectorAll('input.player-input')];
-  clonedInputs.forEach((input,i)=>{
-    const span=document.createElement('span');
-    span.className='export-player-text';
-    span.textContent=(originalInputs[i]?.value ?? input.value ?? '').trim();
-    input.replaceWith(span);
-  });
+  const playerRows=14;
+  const remaining=H-marginTop-titleH-teamTitleH-infoH-48;
+  const playerRowH=Math.floor(remaining/playerRows);
 
-  clone.querySelectorAll('.players .vert').forEach(cell=>{
-    const txt=(cell.textContent || '').trim();
-    cell.textContent='';
-    const inner=document.createElement('div');
-    inner.className='export-vert-inner';
-    inner.textContent=txt;
-    cell.appendChild(inner);
-  });
+  const yTitle=marginTop;
+  const yTeam=yTitle+titleH;
+  const yInfo=yTeam+teamTitleH;
+  const yPlayers=yInfo+infoH;
 
-  clone.querySelectorAll('[contenteditable]').forEach(el=>el.removeAttribute('contenteditable'));
+  rect(marginX,yTitle,pageW,titleH,5);
+  text(title,marginX,yTitle,pageW,titleH,{size:58,weight:800,color:C.red});
 
-  stage.appendChild(clone);
-  document.body.appendChild(stage);
+  teams.forEach((team,ti)=>{
+    const x=marginX+ti*teamW;
 
-  try{
-    if(document.fonts && document.fonts.ready){
-      try{ await document.fonts.ready; }catch(_){}
-    }
-    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-
-    const rect=clone.getBoundingClientRect();
-    const captureWidth=Math.ceil(Math.max(clone.scrollWidth,rect.width));
-    const captureHeight=Math.ceil(Math.max(clone.scrollHeight,rect.height));
-
-    const sourceCanvas=await html2canvas(clone,{
-      backgroundColor:'#ffffff',
-      scale:2,
-      useCORS:true,
-      allowTaint:false,
-      logging:false,
-      scrollX:0,
-      scrollY:0,
-      width:captureWidth,
-      height:captureHeight,
-      windowWidth:captureWidth,
-      windowHeight:captureHeight
+    rect(x,yTeam,teamW,teamTitleH,5);
+    text(htmlText(team.querySelector('.team-title')),x,yTeam,teamW,teamTitleH,{
+      size:41,weight:800,color:C.purple
     });
 
-    const W=3508, H=2480;
-    const margin=80;
-    const out=document.createElement('canvas');
-    out.width=W; out.height=H;
-    const ctx=out.getContext('2d');
-    ctx.fillStyle='#ffffff';
-    ctx.fillRect(0,0,W,H);
+    const rows=[...team.querySelectorAll('table.info tr')];
+    const vals=rows.map(r=>{
+      const cells=r.querySelectorAll('td');
+      return {
+        label: htmlText(cells[0]),
+        value: htmlText(cells[1])
+      };
+    });
 
-    const maxW=W-margin*2, maxH=H-margin*2;
-    const ratio=Math.min(maxW/sourceCanvas.width,maxH/sourceCanvas.height);
-    const dw=Math.floor(sourceCanvas.width*ratio);
-    const dh=Math.floor(sourceCanvas.height*ratio);
-    const dx=Math.floor((W-dw)/2);
-    const dy=Math.floor((H-dh)/2);
+    const groupW=teamW*0.15;
+    const labelW=teamW*0.33;
+    const valueW=teamW-groupW-labelW;
+    const mergedLabelW=groupW+labelW;
 
-    ctx.imageSmoothingEnabled=true;
-    ctx.imageSmoothingQuality='high';
-    ctx.drawImage(sourceCanvas,0,0,sourceCanvas.width,sourceCanvas.height,dx,dy,dw,dh);
-    return out;
-  } finally {
-    stage.remove();
-  }
+    let cy=yInfo;
+
+    function normalRow(index,labelColor=C.blue){
+      const rh=infoHeights[index];
+      rect(x,cy,mergedLabelW,rh,4);
+      rect(x+mergedLabelW,cy,valueW,rh,4);
+      text(vals[index]?.label || '',x,cy,mergedLabelW,rh,{
+        size:31,weight:800,color:labelColor
+      });
+      text(vals[index]?.value || '',x+mergedLabelW,cy,valueW,rh,{
+        size:31,weight:700,color:C.black
+      });
+      cy+=rh;
+    }
+
+    normalRow(0,C.blue);
+    normalRow(1,C.blue);
+    normalRow(2,C.blue);
+
+    {
+      const h1=infoHeights[3], h2=infoHeights[4], total=h1+h2;
+      rect(x,cy,groupW,total,4);
+      text('MAILLOTS',x,cy,groupW,total,{size:29,weight:800,color:C.red});
+      rect(x+groupW,cy,labelW,h1,4);
+      rect(x+groupW+labelW,cy,valueW,h1,4);
+      text('MATCH',x+groupW,cy,labelW,h1,{size:29,weight:800,color:C.red});
+      text(vals[3]?.value || '',x+groupW+labelW,cy,valueW,h1,{size:29,weight:700});
+      cy+=h1;
+
+      rect(x+groupW,cy,labelW,h2,4);
+      rect(x+groupW+labelW,cy,valueW,h2,4);
+      text(vals[4]?.label || 'ÉCHAUFFEMENT',x+groupW,cy,labelW,h2,{
+        size:27,weight:800,color:C.red
+      });
+      text(vals[4]?.value || '',x+groupW+labelW,cy,valueW,h2,{size:29,weight:700});
+      cy+=h2;
+    }
+
+    {
+      const h1=infoHeights[5], h2=infoHeights[6], total=h1+h2;
+      rect(x,cy,groupW,total,4);
+      text('VESTIAIRES',x,cy,groupW,total,{size:26,weight:800,color:C.red});
+      rect(x+groupW,cy,labelW,h1,4);
+      rect(x+groupW+labelW,cy,valueW,h1,4);
+      text('ASSVB',x+groupW,cy,labelW,h1,{size:29,weight:800,color:C.red});
+      text(vals[5]?.value || '',x+groupW+labelW,cy,valueW,h1,{size:29,weight:700});
+      cy+=h1;
+
+      rect(x+groupW,cy,labelW,h2,4);
+      rect(x+groupW+labelW,cy,valueW,h2,4);
+      text('ADVERSAIRES',x+groupW,cy,labelW,h2,{size:25,weight:800,color:C.red});
+      text(vals[6]?.value || '',x+groupW+labelW,cy,valueW,h2,{size:29,weight:700});
+      cy+=h2;
+    }
+
+    normalRow(7,C.green);
+
+    {
+      const h1=infoHeights[8], h2=infoHeights[9], total=h1+h2;
+      const lab1=vals[8]?.label || '';
+      const lab2=vals[9]?.label || '';
+      if(!lab2){
+        rect(x,cy,mergedLabelW,total,4);
+        text(lab1,x,cy,mergedLabelW,total,{size:29,weight:800,color:C.green});
+        rect(x+mergedLabelW,cy,valueW,h1,4);
+        text(vals[8]?.value || '',x+mergedLabelW,cy,valueW,h1,{size:29,weight:700});
+        rect(x+mergedLabelW,cy+h1,valueW,h2,4);
+        text(vals[9]?.value || '',x+mergedLabelW,cy+h1,valueW,h2,{size:29,weight:700});
+      }else{
+        rect(x,cy,mergedLabelW,h1,4);
+        rect(x+mergedLabelW,cy,valueW,h1,4);
+        text(lab1,x,cy,mergedLabelW,h1,{size:28,weight:800,color:C.green});
+        text(vals[8]?.value || '',x+mergedLabelW,cy,valueW,h1,{size:29,weight:700});
+        rect(x,cy+h1,mergedLabelW,h2,4);
+        rect(x+mergedLabelW,cy+h1,valueW,h2,4);
+        text(lab2,x,cy+h1,mergedLabelW,h2,{size:28,weight:800,color:C.green});
+        text(vals[9]?.value || '',x+mergedLabelW,cy+h1,valueW,h2,{size:29,weight:700});
+      }
+      cy+=total;
+    }
+
+    normalRow(10,C.green);
+
+    const pRows=[...team.querySelectorAll('table.players tr')].slice(0,14);
+    const vertW=teamW*0.13;
+    const numW=teamW*0.13;
+    const nameW=teamW-vertW-numW;
+    const playersH=playerRowH*14;
+
+    rect(x,yPlayers,vertW,playersH,4);
+    text('JOUEURS CONVOQUÉS',x,yPlayers,vertW,playersH,{
+      size:31,weight:800,color:C.black,rotate:-90
+    });
+
+    pRows.forEach((pr,ri)=>{
+      const yy=yPlayers+ri*playerRowH;
+      const num=htmlText(pr.querySelector('.num')) || String(ri+1);
+      const inp=pr.querySelector('.player-input');
+      const name=(inp?.value || htmlText(pr.querySelector('.name')) || '').trim();
+
+      rect(x+vertW,yy,numW,playerRowH,4);
+      rect(x+vertW+numW,yy,nameW,playerRowH,4);
+      text(num,x+vertW,yy,numW,playerRowH,{size:29,weight:800,color:C.red});
+      text(name,x+vertW+numW,yy,nameW,playerRowH,{size:30,weight:400,color:C.black});
+    });
+
+    let status='';
+    if(team.classList.contains('cancelled')) status='MATCH ANNULÉ';
+    if(team.classList.contains('forfeit')) status='FORFAIT';
+    if(status){
+      ctx.save();
+      ctx.globalAlpha=.88;
+      ctx.translate(x+teamW/2,yInfo+(infoH+playersH)/2);
+      ctx.rotate(-15*Math.PI/180);
+      ctx.fillStyle='#ffffff';
+      ctx.strokeStyle='#c40000';
+      ctx.lineWidth=10;
+      const sw=Math.min(teamW*.82,900), sh=120;
+      ctx.fillRect(-sw/2,-sh/2,sw,sh);
+      ctx.strokeRect(-sw/2,-sh/2,sw,sh);
+      ctx.fillStyle='#c40000';
+      ctx.font='900 58px Arial, Helvetica, sans-serif';
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(status,0,0);
+      ctx.restore();
+    }
+
+    if(ti>0) line(x,yTeam,x,yPlayers+playersH,8,C.black);
+  });
+
+  return canvas;
 }
 
 async function shareOrDownload(blob, filename, title){
