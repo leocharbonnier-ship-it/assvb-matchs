@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Matchs du Dimanche 3 mai 2026</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f2f2;font-family:Arial,Helvetica,sans-serif;color:#111}
+.toolbar{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid #ccc;padding:10px;display:flex;gap:8px;flex-wrap:wrap}
+button{padding:8px 12px;border:1px solid #aaa;border-radius:7px;background:#fff;font-weight:700;cursor:pointer}
+button:hover{background:#f5f5f5}
+.wrap{padding:14px;overflow:auto}
+.sheet{min-width:1180px;max-width:1500px;margin:auto;background:white;box-shadow:0 2px 14px rgba(0,0,0,.15)}
+.title{border:2px solid #111;border-bottom:none;text-align:center;font-size:28px;font-weight:700;color:#e21c10;padding:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr}
+.team{border-top:2px solid #111;border-bottom:2px solid #111}
+.team + .team{border-left:2px solid #111}
+.team-title{border-left:2px solid #111;border-right:2px solid #111;border-bottom:2px solid #111;text-align:center;font-size:20px;font-weight:700;color:#8a2bb6;padding:5px}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+td,th{border:2px solid #111;padding:5px 6px;text-align:center;vertical-align:middle}
+.info td{height:42px;font-size:16px}
+.info td.label{font-weight:700;color:#1450a4;width:38%}
+.info td.value{font-weight:700}
+.red{color:#e4312a;font-weight:700}
+.green{color:#198b19;font-weight:700}
+.players td{height:36px;font-size:17px}
+.players .vert{
+  writing-mode:vertical-rl;
+  transform:rotate(180deg);
+  font-weight:700;
+  font-size:18px;
+  width:46px;
+}
+.players .num{color:#e21b14;font-weight:700;width:48px}
+.players .name{text-align:center}
+[contenteditable="true"]{cursor:text}
+[contenteditable="true"]:focus{outline:3px solid rgba(0,120,255,.28);outline-offset:-3px}
+.note{max-width:1500px;margin:10px auto;color:#555;font-size:13px}
+@media print{
+  body{background:#fff}
+  .toolbar,.note{display:none}
+  .wrap{padding:0}
+  .sheet{box-shadow:none;max-width:none}
+  @page{size:landscape;margin:6mm}
+}
+
+.player-input{
+  width:100%; border:0; background:transparent; text-align:center;
+  font:inherit; font-weight:400; padding:3px 4px; outline:none;
+}
+.player-input:focus{background:#fffbe8; box-shadow:inset 0 0 0 2px rgba(0,120,255,.25)}
+.suggest-box{
+  position:fixed; z-index:9999; background:#fff; border:1px solid #aaa;
+  border-radius:8px; box-shadow:0 5px 18px rgba(0,0,0,.2);
+  max-height:240px; overflow:auto; min-width:250px;
+}
+.suggest-item{padding:9px 11px; cursor:pointer; font-size:15px}
+.suggest-item:hover,.suggest-item.active{background:#eef4ff}
+.team{position:relative}
+.team-statusbar{
+  display:flex; gap:6px; justify-content:center; align-items:center;
+  padding:6px; border-left:2px solid #111; border-right:2px solid #111;
+  border-bottom:2px solid #111; background:#fafafa;
+}
+.status-btn{
+  border:1px solid #aaa; border-radius:6px; padding:5px 8px;
+  font-size:12px; font-weight:700; background:#fff; cursor:pointer;
+}
+.status-btn.active{background:#ffe3e3; border-color:#cc0000; color:#a00000}
+.team-overlay{
+  display:none; position:absolute; inset:0; z-index:8;
+  background:rgba(235,235,235,.72); align-items:center; justify-content:center;
+  pointer-events:none; border:4px solid #c40000;
+}
+.team-overlay span{
+  transform:rotate(-18deg); font-size:44px; font-weight:900;
+  color:#c40000; border:5px solid #c40000; padding:8px 18px; background:rgba(255,255,255,.8)
+}
+.team.cancelled .team-overlay,.team.forfeit .team-overlay{display:flex}
+.team.cancelled .team-overlay span::before{content:"MATCH ANNULÉ"}
+.team.forfeit .team-overlay span::before{content:"FORFAIT"}
+.small-counter{font-size:12px;color:#555;margin-left:auto}
+
+
+.club-header{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:18px;
+  padding:10px 16px 6px;
+  background:#fff;
+  border:2px solid #111;
+  border-bottom:none;
+}
+.club-logo{
+  width:90px;
+  height:90px;
+  object-fit:contain;
+}
+.club-brand-text{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+}
+.club-name{
+  font-size:22px;
+  font-weight:800;
+  color:#c9182b;
+  letter-spacing:.2px;
+}
+.club-subtitle{
+  font-size:13px;
+  color:#555;
+  margin-top:2px;
+}
+@media (max-width:700px){
+  .club-logo{width:72px;height:72px}
+  .club-name{font-size:18px}
+}
+@media print{
+  .club-header{padding:4px 10px}
+  .club-logo{width:72px;height:72px}
+}
+
+</style>
+
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#c9182b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ASSVB Matchs">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+
+</head>
+<body>
+<div class="toolbar"><span style="font-weight:800;color:#c9182b;margin-right:4px">ASSVB</span>
+  <button onclick="save()">💾 Enregistrer</button>
+  <button onclick="undoAction()">↶ Annuler</button>
+  <button onclick="redoAction()">↷ Rétablir</button>
+  <button onclick="exportPNG()">📸 Enregistrer en PNG</button>
+  <button onclick="window.print()">🖨️ Imprimer / PDF</button>
+  <button onclick="resetData()">↺ Réinitialiser</button>
+</div>
+
+<div class="wrap">
+<div class="sheet" id="app">
+  
+  <div class="club-header">
+    <img class="club-logo" src="logo-assvb.png" alt="Logo ASSVB">
+    <div class="club-brand-text">
+      <div class="club-name">AS ST VINCENT BRAGNY</div>
+      <div class="club-subtitle">Convocations & organisation des matchs</div>
+    </div>
+  </div>
+
+  <div class="title" contenteditable="true">Matchs du Dimanche 3 mai 2026</div>
+  <div class="grid">
+
+    <!-- ÉQUIPE A -->
+    <div class="team">
+      <div class="team-title" contenteditable="true">EQUIPE A</div>
+      <div class="team-statusbar">
+        <button class="status-btn" onclick="setTeamStatus(this,'cancelled')">Match annulé</button>
+        <button class="status-btn" onclick="setTeamStatus(this,'forfeit')">Forfait</button>
+        <button class="status-btn" onclick="setTeamStatus(this,'normal')">Normal</button>
+      </div>
+      <div class="team-overlay"><span></span></div>
+      <table class="info">
+        <tr><td class="label" contenteditable="true">LIEU</td><td class="value" contenteditable="true">ST VINCENT BRAGNY</td></tr>
+        <tr><td class="label" contenteditable="true">ADVERSAIRE</td><td class="value" contenteditable="true">SUD FOOT</td></tr>
+        <tr><td class="label" contenteditable="true">HEURE RDV</td><td class="value" contenteditable="true">13H45 AU STADE</td></tr>
+        <tr><td class="red" contenteditable="true">MAILLOTS<br><span class="red">MATCH</span></td><td class="value" contenteditable="true">YACOUBI JORYS</td></tr>
+        <tr><td class="red" contenteditable="true">ÉCHAUFFEMENT</td><td class="value" contenteditable="true">NUGUES PIERRE</td></tr>
+        <tr><td class="red" contenteditable="true">VESTIAIRES<br><span class="red">ASSVB</span></td><td class="value" contenteditable="true">NUMÉRO 11</td></tr>
+        <tr><td class="red" contenteditable="true">ADVERSAIRES</td><td class="value" contenteditable="true">NUMÉRO 12</td></tr>
+        <tr><td class="green" contenteditable="true">DÉLÉGUÉ</td><td class="value" contenteditable="true">.</td></tr>
+        <tr><td class="green" contenteditable="true">DIRIGEANTS</td><td class="value" contenteditable="true">/</td></tr>
+        <tr><td class="green" contenteditable="true"></td><td class="value" contenteditable="true">/</td></tr>
+        <tr><td class="green" contenteditable="true">COACHS</td><td class="value" contenteditable="true">BENOIT ET ALEX</td></tr>
+      </table>
+      <table class="players">
+        <tr><td class="vert" rowspan="14" contenteditable="true">JOUEURS CONVOQUÉS</td><td class="num" contenteditable="true">1</td><td class="name"><input class="player-input" type="text" value="DELORME ROMAIN" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">2</td><td class="name"><input class="player-input" type="text" value="PERRE BENOIT" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">3</td><td class="name"><input class="player-input" type="text" value="NUGUED PIERRE" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">4</td><td class="name"><input class="player-input" type="text" value="RIZET ALEXIS" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">5</td><td class="name"><input class="player-input" type="text" value="DESCHAMPS AUGUSTIN" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">6</td><td class="name"><input class="player-input" type="text" value="BONNEFOY JULES" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">7</td><td class="name"><input class="player-input" type="text" value="ROINEL TRISTAN" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">8</td><td class="name"><input class="player-input" type="text" value="DESBROSSES THEO" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">9</td><td class="name"><input class="player-input" type="text" value="PELLENARD NICOLAS" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">10</td><td class="name"><input class="player-input" type="text" value="YACOUBI JORYS" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">11</td><td class="name"><input class="player-input" type="text" value="DESCHAMPS EMILIEN" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">12</td><td class="name"><input class="player-input" type="text" value="FAVIOLE MATEO" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">13</td><td class="name"><input class="player-input" type="text" value="FAYOL LOUIS" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">14</td><td class="name"><input class="player-input" type="text" value="." autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+      </table>
+    </div>
+
+    <!-- ÉQUIPE B -->
+    <div class="team">
+      <div class="team-title" contenteditable="true">EQUIPE B</div>
+      <div class="team-statusbar">
+        <button class="status-btn" onclick="setTeamStatus(this,'cancelled')">Match annulé</button>
+        <button class="status-btn" onclick="setTeamStatus(this,'forfeit')">Forfait</button>
+        <button class="status-btn" onclick="setTeamStatus(this,'normal')">Normal</button>
+      </div>
+      <div class="team-overlay"><span></span></div>
+      <table class="info">
+        <tr><td class="label" contenteditable="true">LIEU</td><td class="value" contenteditable="true">MONTCEAU LES MINES</td></tr>
+        <tr><td class="label" contenteditable="true">ADVERSAIRE</td><td class="value" contenteditable="true">LES ORIONS</td></tr>
+        <tr><td class="label" contenteditable="true">HEURE RDV</td><td class="value" contenteditable="true">13H30 SUR LA PLACE</td></tr>
+        <tr><td class="red" contenteditable="true">MAILLOTS<br><span class="red">MATCH</span></td><td class="value" contenteditable="true">.</td></tr>
+        <tr><td class="red" contenteditable="true">ÉCHAUFFEMENT</td><td class="value" contenteditable="true">.</td></tr>
+        <tr><td class="red" contenteditable="true">VESTIAIRES<br><span class="red">ASSVB</span></td><td class="value" contenteditable="true">/</td></tr>
+        <tr><td class="red" contenteditable="true">ADVERSAIRES</td><td class="value" contenteditable="true">/</td></tr>
+        <tr><td class="green" contenteditable="true">DÉLÉGUÉ</td><td class="value" contenteditable="true">/</td></tr>
+        <tr><td class="green" contenteditable="true">DIRIGEANTS</td><td class="value" contenteditable="true">.</td></tr>
+        <tr><td class="green" contenteditable="true"></td><td class="value" contenteditable="true">/</td></tr>
+        <tr><td class="green" contenteditable="true">COACH</td><td class="value" contenteditable="true">PEGON MICHEL</td></tr>
+      </table>
+      <table class="players">
+        <tr><td class="vert" rowspan="14" contenteditable="true">JOUEURS CONVOQUÉS</td><td class="num" contenteditable="true">1</td><td class="name"><input class="player-input" type="text" value="OBIDIC HUGO" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">2</td><td class="name"><input class="player-input" type="text" value="JUILLET JORDAN" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">3</td><td class="name"><input class="player-input" type="text" value="NARBOUX JEREMY" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">4</td><td class="name"><input class="player-input" type="text" value="FAVIOLE JULES" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">5</td><td class="name"><input class="player-input" type="text" value="LAHEMADE RÉMI" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">6</td><td class="name"><input class="player-input" type="text" value="TILLIER BASTIEN" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">7</td><td class="name"><input class="player-input" type="text" value="DESCHAMPS ANTONIN" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">8</td><td class="name"><input class="player-input" type="text" value="GORDAT MATHÉO" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">9</td><td class="name"><input class="player-input" type="text" value="DELORME THÉO" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">10</td><td class="name"><input class="player-input" type="text" value="PASCAL NOÉ" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">11</td><td class="name"><input class="player-input" type="text" value="PELLENARD CORENTIN" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">12</td><td class="name"><input class="player-input" type="text" value="DUBUET ADRIEN" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">13</td><td class="name"><input class="player-input" type="text" value="GARDETTE BAPTISTE" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">14</td><td class="name"><input class="player-input" type="text" value="" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+      </table>
+    </div>
+
+    <!-- ÉQUIPE C -->
+    <div class="team">
+      <div class="team-title" contenteditable="true">EQUIPE C</div>
+      <div class="team-statusbar">
+        <button class="status-btn" onclick="setTeamStatus(this,'cancelled')">Match annulé</button>
+        <button class="status-btn" onclick="setTeamStatus(this,'forfeit')">Forfait</button>
+        <button class="status-btn" onclick="setTeamStatus(this,'normal')">Normal</button>
+      </div>
+      <div class="team-overlay"><span></span></div>
+      <table class="info">
+        <tr><td class="label" contenteditable="true">LIEU</td><td class="value" contenteditable="true">ST VINCENT BRAGNY</td></tr>
+        <tr><td class="label" contenteditable="true">ADVERSAIRE</td><td class="value" contenteditable="true">TOULON B</td></tr>
+        <tr><td class="label" contenteditable="true">HEURE RDV</td><td class="value" contenteditable="true">11H15 AU STADE</td></tr>
+        <tr><td class="red" contenteditable="true">MAILLOTS<br><span class="red">MATCH</span></td><td class="value" contenteditable="true">GOMET STEPHANE</td></tr>
+        <tr><td class="red" contenteditable="true">ÉCHAUFFEMENT</td><td class="value" contenteditable="true">/</td></tr>
+        <tr><td class="red" contenteditable="true">VESTIAIRES<br><span class="red">ASSVB</span></td><td class="value" contenteditable="true">NUMÉRO 5</td></tr>
+        <tr><td class="red" contenteditable="true">ADVERSAIRES</td><td class="value" contenteditable="true">NUMÉRO 6</td></tr>
+        <tr><td class="green" contenteditable="true">DÉLÉGUÉ</td><td class="value" contenteditable="true">.</td></tr>
+        <tr><td class="green" contenteditable="true">ARBITRES</td><td class="value" contenteditable="true">NUGUES PASCAL</td></tr>
+        <tr><td class="green" contenteditable="true"></td><td class="value" contenteditable="true">.</td></tr>
+        <tr><td class="green" contenteditable="true">COACH</td><td class="value" contenteditable="true">DELORME WIN</td></tr>
+      </table>
+      <table class="players">
+        <tr><td class="vert" rowspan="14" contenteditable="true">JOUEURS CONVOQUÉS</td><td class="num" contenteditable="true">1</td><td class="name"><input class="player-input" type="text" value="FORJAT JULES" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">2</td><td class="name"><input class="player-input" type="text" value="AUFRERE VICTOR" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">3</td><td class="name"><input class="player-input" type="text" value="BALON AXEL" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">4</td><td class="name"><input class="player-input" type="text" value="BLONDEAU LUC" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">5</td><td class="name"><input class="player-input" type="text" value="CARRE FLORIAN" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">6</td><td class="name"><input class="player-input" type="text" value="GOMET STEPHANE" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">7</td><td class="name"><input class="player-input" type="text" value="GOUTHERAUD MICHEL" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">8</td><td class="name"><input class="player-input" type="text" value="LHENRY JEREMY" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">9</td><td class="name"><input class="player-input" type="text" value="LICHET ARTHUR" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">10</td><td class="name"><input class="player-input" type="text" value="LOUREIRO JULIAN" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">11</td><td class="name"><input class="player-input" type="text" value="ISSILAM MOEVA" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">12</td><td class="name"><input class="player-input" type="text" value="PANDROT NOAH" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">13</td><td class="name"><input class="player-input" type="text" value="THOMAS ALEXIS" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+        <tr><td class="num" contenteditable="true">14</td><td class="name"><input class="player-input" type="text" value="" autocomplete="off" placeholder="Tape 2 lettres…"></td></tr>
+      </table>
+    </div>
+
+  </div>
+</div>
+<div class="note">Clique directement dans une case pour la modifier. Les changements sont enregistrés automatiquement sur cet appareil.</div>
+</div>
+
+
+<script>
+const KEY='club_match_app_v3';
+const PLAYER_KEY='club_players_v1';
+const DEFAULT_PLAYERS=["AUFRERE Victor", "BALON Axel", "BERNARD Quentin", "BILLAUD Antoine", "BLONDEAU Luc", "BONNEFOY Jules", "BOUCHOT Thomas", "BRIVET Dylan", "CARRE Florian", "CHARBONNIER Leo", "DECOSTER Quentin", "DELORME Kevin", "DELORME Romain", "DELORME Theo", "DESBROSSES Theo", "DESBROSSES Thomas", "DESCHAMPS Antonin", "DESCHAMPS Augustin", "DESCHAMPS Tanguy", "DEVILLARD Jocelyn", "DUBUET Adrien", "FAVIOLE Jeremy", "FAVIOLE Jules", "FAVIOLE Mateo", "FAYOL Louis", "FORJAT Jules", "GARDETTE Alexandre", "GARDETTE Baptiste", "GOMET Stéphane", "GORDAT Matheo", "GOURLIER Valentin", "GOUTHERAUD Michel", "JUILLET Jordan", "JOFFROY Mathis", "LAHEMADE Remi", "LAUPIN Maxence", "LAVIGNE Alexandre", "LHENRY Jeremy", "LICHET Arthur", "LOUREIRO Julian", "MATHIEU Simon", "MICHEL Louis", "MICHEL Teddy", "MICUCCI Jessim", "MOEVA Issilam", "NARBOUX Jeremy", "NUGUES Pierre", "OBIDIC Hugo", "PANDROT Noah", "PASCAL Noé", "PAUTONNIER Romain", "PELLENARD Corentin", "PELLENARD Thomas", "PERRE Benoit", "PERRIER Julien", "RIZET Alexis", "ROBILLARD Camille", "ROINEL Tristan", "SAUNIER Dominique", "SOARES Thomas", "THEVENIAUD Lenny", "THOMAS Alexis", "TILLIER Bastien", "YACOUBI Jorys"];
+const app=document.getElementById('app');
+let undoStack=[], redoStack=[], lastSnapshot='';
+
+function snapshot(){
+  const playerVals=[...document.querySelectorAll('.player-input')].map(i=>i.value);
+  return JSON.stringify({html:app.innerHTML, playerVals});
+}
+function restore(s){
+  const d=JSON.parse(s);
+  app.innerHTML=d.html;
+  const inputs=[...document.querySelectorAll('.player-input')];
+  (d.playerVals||[]).forEach((v,i)=>{if(inputs[i]) inputs[i].value=v;});
+  wireInputs();
+}
+function pushHistory(){
+  const s=snapshot();
+  if(lastSnapshot && s!==lastSnapshot){
+    undoStack.push(lastSnapshot);
+    if(undoStack.length>40) undoStack.shift();
+    redoStack=[];
+  }
+  lastSnapshot=s;
+}
+function save(){
+  pushHistory();
+  localStorage.setItem(KEY,snapshot());
+}
+function load(){
+  const raw=localStorage.getItem(KEY);
+  if(raw) restore(raw);
+  wireInputs();
+  lastSnapshot=snapshot();
+}
+function undoAction(){
+  if(!undoStack.length) return;
+  redoStack.push(snapshot());
+  const s=undoStack.pop();
+  restore(s); lastSnapshot=s; localStorage.setItem(KEY,s);
+}
+function redoAction(){
+  if(!redoStack.length) return;
+  undoStack.push(snapshot());
+  const s=redoStack.pop();
+  restore(s); lastSnapshot=s; localStorage.setItem(KEY,s);
+}
+function resetData(){
+  if(confirm("Réinitialiser le tableau d'origine ?")){
+    localStorage.removeItem(KEY); location.reload();
+  }
+}
+function setTeamStatus(btn,status){
+  const team=btn.closest('.team');
+  team.classList.remove('cancelled','forfeit');
+  team.querySelectorAll('.status-btn').forEach(b=>b.classList.remove('active'));
+  if(status==='cancelled'){team.classList.add('cancelled'); btn.classList.add('active');}
+  if(status==='forfeit'){team.classList.add('forfeit'); btn.classList.add('active');}
+  save();
+}
+
+function getPlayers(){
+  try{
+    const custom=JSON.parse(localStorage.getItem(PLAYER_KEY)||'null');
+    return Array.isArray(custom)&&custom.length ? custom : DEFAULT_PLAYERS;
+  }catch(e){return DEFAULT_PLAYERS;}
+}
+
+let suggestBox=null, activeInput=null;
+function closeSuggest(){
+  if(suggestBox) suggestBox.remove();
+  suggestBox=null; activeInput=null;
+}
+function showSuggestions(input){
+  const q=input.value.trim().toLocaleLowerCase('fr');
+  closeSuggest();
+  if(q.length<2) return;
+  const matches=getPlayers().filter(n=>n.toLocaleLowerCase('fr').includes(q)).slice(0,20);
+  if(!matches.length) return;
+  suggestBox=document.createElement('div');
+  suggestBox.className='suggest-box';
+  const r=input.getBoundingClientRect();
+  suggestBox.style.left=Math.max(6,Math.min(r.left,window.innerWidth-270))+'px';
+  suggestBox.style.top=(r.bottom+4)+'px';
+  matches.forEach(name=>{
+    const it=document.createElement('div'); it.className='suggest-item'; it.textContent=name;
+    it.onmousedown=(e)=>{e.preventDefault(); input.value=name; closeSuggest(); save();};
+    suggestBox.appendChild(it);
+  });
+  document.body.appendChild(suggestBox);
+  activeInput=input;
+}
+function wireInputs(){
+  document.querySelectorAll('.player-input').forEach(inp=>{
+    inp.oninput=()=>{showSuggestions(inp); scheduleSave();};
+    inp.onfocus=()=>showSuggestions(inp);
+    inp.onkeydown=(e)=>{
+      if(e.key==='Escape') closeSuggest();
+    };
+  });
+}
+let t;
+function scheduleSave(){
+  clearTimeout(t); t=setTimeout(save,450);
+}
+document.addEventListener('input',(e)=>{
+  if(!e.target.classList.contains('player-input')) scheduleSave();
+});
+document.addEventListener('click',(e)=>{
+  if(suggestBox && !suggestBox.contains(e.target) && e.target!==activeInput) closeSuggest();
+});
+
+async function exportPNG(){
+  save();
+
+  const node = document.getElementById('app');
+  const clone = node.cloneNode(true);
+
+  // Retire les contours de focus éventuels
+  clone.querySelectorAll('[contenteditable="true"]').forEach(el => el.blur && el.blur());
+
+  const width = node.scrollWidth;
+  const height = node.scrollHeight;
+
+  // Copie des styles calculés pour garantir un rendu proche de l'écran
+  function copyStyles(src, dst){
+    const s = getComputedStyle(src);
+    for (const prop of s){
+      try { dst.style.setProperty(prop, s.getPropertyValue(prop), s.getPropertyPriority(prop)); } catch(e){}
+    }
+    const sc = src.children, dc = dst.children;
+    for(let i=0;i<sc.length;i++) copyStyles(sc[i], dc[i]);
+  }
+  copyStyles(node, clone);
+
+  const wrapper = document.createElement('div');
+  wrapper.setAttribute('xmlns','http://www.w3.org/1999/xhtml');
+  wrapper.style.background = '#ffffff';
+  wrapper.style.width = width + 'px';
+  wrapper.style.height = height + 'px';
+  wrapper.appendChild(clone);
+
+  const data = new XMLSerializer().serializeToString(wrapper);
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+      <foreignObject x="0" y="0" width="100%" height="100%">${data}</foreignObject>
+    </svg>`;
+
+  const blobSvg = new Blob([svg], {type:'image/svg+xml;charset=utf-8'});
+  const url = URL.createObjectURL(blobSvg);
+  const img = new Image();
+
+  img.onload = async () => {
+    try{
+      const scale = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0,0,width,height);
+      ctx.drawImage(img,0,0,width,height);
+      URL.revokeObjectURL(url);
+
+      canvas.toBlob(async (pngBlob)=>{
+        if(!pngBlob){
+          alert("Impossible de générer l'image PNG.");
+          return;
+        }
+
+        const file = new File([pngBlob], 'Matchs_3_mai_2026.png', {type:'image/png'});
+
+        // Sur iPhone/iPad : partage natif => "Enregistrer l'image"
+        if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+          try{
+            await navigator.share({
+              files:[file],
+              title:'Matchs du Dimanche 3 mai 2026'
+            });
+            return;
+          }catch(e){
+            if(e && e.name === 'AbortError') return;
+          }
+        }
+
+        // Fallback ordinateurs / navigateurs
+        const pngUrl = URL.createObjectURL(pngBlob);
+        const a = document.createElement('a');
+        a.href = pngUrl;
+        a.download = 'Matchs_3_mai_2026.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(()=>URL.revokeObjectURL(pngUrl),2000);
+      }, 'image/png', 1);
+    }catch(err){
+      URL.revokeObjectURL(url);
+      alert("La création du PNG a échoué sur ce navigateur. Essaie avec Safari.");
+    }
+  };
+
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    alert("Impossible de créer le PNG sur ce navigateur. Essaie avec Safari.");
+  };
+
+  img.src = url;
+}
+
+load();
+</script>
+
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
+  });
+}
+</script>
+
+</body>
+</html>

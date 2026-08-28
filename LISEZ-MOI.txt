@@ -1,0 +1,11 @@
+ASSVB Matchs — PWA installable
+
+Pour une installation complète sur iPhone et Android, le dossier doit être publié sur une adresse HTTPS.
+
+iPhone :
+Safari > Partager > Sur l’écran d’accueil > Ajouter
+
+Android :
+Chrome > menu ⋮ > Installer l’application / Ajouter à l’écran d’accueil
+
+Après la première ouverture, l’application peut fonctionner hors ligne.
