@@ -174,15 +174,38 @@ body.exporting .suggest-box { display:none !important; }
 <meta name="apple-mobile-web-app-title" content="ASSVB Matchs">
 <link rel="apple-touch-icon" href="icon-180.png">
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <div class="toolbar"><span style="font-weight:800;color:#c9182b;margin-right:4px">ASSVB</span>
+<span id="syncStatus" style="font-size:13px;font-weight:700;padding:8px 10px;border:1px solid #bbb;border-radius:10px;background:#fff">
+☁️ Hors ligne
+</span>
+<button onclick="showLoginPanel()">🔐 Connexion</button>
+
   <button onclick="save()">💾 Enregistrer</button>
   <button onclick="undoAction()">↶ Annuler</button>
   <button onclick="redoAction()">↷ Rétablir</button>
   <button onclick="exportPNG()">📸 Enregistrer en PNG</button>
   <button onclick="exportPDF()">📄 PDF A4 paysage</button>
   <button onclick="resetData()">↺ Réinitialiser</button>
+</div>
+
+
+<div id="loginPanel" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;align-items:center;justify-content:center;padding:20px">
+  <div style="background:#fff;border-radius:16px;padding:20px;max-width:420px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.3)">
+    <h3 style="margin-top:0">Connexion ASSVB</h3>
+    <p style="font-size:14px;color:#555">Utilise le même compte sur tous tes appareils pour synchroniser la feuille.</p>
+    <input id="authEmail" type="email" placeholder="Adresse e-mail" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #bbb;border-radius:10px">
+    <input id="authPassword" type="password" placeholder="Mot de passe" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #bbb;border-radius:10px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button onclick="signInASSVB()">Se connecter</button>
+      <button onclick="signUpASSVB()">Créer le compte</button>
+      <button onclick="signOutASSVB()">Se déconnecter</button>
+      <button onclick="hideLoginPanel()">Fermer</button>
+    </div>
+    <div id="authMsg" style="font-size:13px;margin-top:10px;color:#555"></div>
+  </div>
 </div>
 
 <div class="wrap">
@@ -576,6 +599,163 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./service-worker.js').catch(console.warn);
   });
 }
+</script>
+
+
+<script>
+const SUPABASE_URL = "https://jnfxorzlxxkqqepnexrk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_-JJdIp1_IFf-vowDZto3kA_33nFJojq";
+const supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let syncTimer = null;
+let applyingRemote = false;
+let lastRemoteUpdatedAt = null;
+
+function setSyncStatus(text){
+  const el=document.getElementById('syncStatus');
+  if(el) el.textContent=text;
+}
+function showLoginPanel(){
+  const p=document.getElementById('loginPanel'); if(p) p.style.display='flex';
+}
+function hideLoginPanel(){
+  const p=document.getElementById('loginPanel'); if(p) p.style.display='none';
+}
+async function signInASSVB(){
+  const email=document.getElementById('authEmail').value.trim();
+  const password=document.getElementById('authPassword').value;
+  const msg=document.getElementById('authMsg');
+  const {error}=await supa.auth.signInWithPassword({email,password});
+  if(error){ msg.textContent='Erreur : '+error.message; return; }
+  msg.textContent='Connecté ✅';
+  await initCloudSync();
+}
+async function signUpASSVB(){
+  const email=document.getElementById('authEmail').value.trim();
+  const password=document.getElementById('authPassword').value;
+  const msg=document.getElementById('authMsg');
+  const {error}=await supa.auth.signUp({email,password});
+  if(error){ msg.textContent='Erreur : '+error.message; return; }
+  msg.textContent='Compte créé. Si Supabase demande une confirmation e-mail, valide-la puis reconnecte-toi.';
+}
+async function signOutASSVB(){
+  await supa.auth.signOut();
+  setSyncStatus('☁️ Hors ligne');
+  const msg=document.getElementById('authMsg'); if(msg) msg.textContent='Déconnecté';
+}
+
+function getCloudState(){
+  return {
+    appHtml: document.getElementById('app').innerHTML,
+    savedAt: new Date().toISOString()
+  };
+}
+
+function applyCloudState(state){
+  if(!state || !state.appHtml) return;
+  applyingRemote = true;
+  document.getElementById('app').innerHTML = state.appHtml;
+  wireInputs();
+  applyingRemote = false;
+  localStorage.setItem('club_match_app_v3', JSON.stringify({html: state.appHtml}));
+}
+
+async function pushCloudState(){
+  const {data:sessionData}=await supa.auth.getSession();
+  if(!sessionData.session) return;
+  try{
+    setSyncStatus('☁️ Synchronisation…');
+    const payload = getCloudState();
+    const now = new Date().toISOString();
+    const {data:existing,error:readErr} = await supa
+      .from('match_state')
+      .select('id')
+      .order('id',{ascending:true})
+      .limit(1)
+      .maybeSingle();
+    if(readErr) throw readErr;
+
+    let result;
+    if(existing && existing.id){
+      result = await supa.from('match_state')
+        .update({state:payload, updated_at:now})
+        .eq('id',existing.id)
+        .select('updated_at')
+        .single();
+    } else {
+      result = await supa.from('match_state')
+        .insert({state:payload, updated_at:now})
+        .select('updated_at')
+        .single();
+    }
+    if(result.error) throw result.error;
+    lastRemoteUpdatedAt = result.data?.updated_at || now;
+    setSyncStatus('☁️ Synchronisé');
+  }catch(e){
+    console.error(e);
+    setSyncStatus('⚠️ Synchro erreur');
+  }
+}
+
+function scheduleCloudSave(){
+  if(applyingRemote) return;
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(pushCloudState,700);
+}
+
+async function pullCloudState(){
+  const {data:sessionData}=await supa.auth.getSession();
+  if(!sessionData.session) return;
+  const {data,error}=await supa.from('match_state')
+    .select('state,updated_at')
+    .order('updated_at',{ascending:false})
+    .limit(1)
+    .maybeSingle();
+  if(error){ console.error(error); setSyncStatus('⚠️ Synchro erreur'); return; }
+  if(data && data.state){
+    applyCloudState(data.state);
+    lastRemoteUpdatedAt=data.updated_at;
+    setSyncStatus('☁️ Synchronisé');
+  } else {
+    await pushCloudState();
+  }
+}
+
+let realtimeChannel = null;
+async function initCloudSync(){
+  const {data:sessionData}=await supa.auth.getSession();
+  if(!sessionData.session){ setSyncStatus('☁️ Hors ligne'); return; }
+  setSyncStatus('☁️ Connexion…');
+  await pullCloudState();
+
+  if(realtimeChannel) supa.removeChannel(realtimeChannel);
+  realtimeChannel = supa.channel('assvb-match-state')
+    .on('postgres_changes',
+      {event:'*',schema:'public',table:'match_state'},
+      async payload => {
+        const row = payload.new;
+        if(!row || !row.state) return;
+        if(row.updated_at && row.updated_at===lastRemoteUpdatedAt) return;
+        lastRemoteUpdatedAt=row.updated_at || null;
+        applyCloudState(row.state);
+        setSyncStatus('☁️ Synchronisé');
+      }
+    )
+    .subscribe();
+}
+
+supa.auth.onAuthStateChange((_event,session)=>{
+  if(session) initCloudSync();
+  else setSyncStatus('☁️ Hors ligne');
+});
+
+window.addEventListener('load',()=>{
+  setTimeout(initCloudSync,300);
+  document.addEventListener('input', scheduleCloudSave, true);
+  document.addEventListener('change', scheduleCloudSave, true);
+  document.addEventListener('click', e=>{
+    if(e.target.closest('.team-statusbar button')) scheduleCloudSave();
+  }, true);
+});
 </script>
 
 </body>
